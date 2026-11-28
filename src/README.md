@@ -74,3 +74,11 @@ python gbn_app.py both --config config.ini --listen-port 48889 --remote-port 488
 ```powershell
 python analyze_logs.py logs --csv performance.csv
 ```
+
+The analyzer produces a transfer-level CSV data sheet and a PNG dashboard with:
+- PDU count and successful receipt
+- communication and retransmission counts
+- data, sequence, lost-ACK, and corrupt-ACK errors
+- delivery success and transfer throughput
+
+Use `--figures analysis.png` to choose a different figure path.

@@ -1,0 +1,9 @@
+{
+  "received_ok": 2,
+  "data_errors": 0,
+  "sequence_errors": 0,
+  "lost_acknowledgments": 0,
+  "corrupt_acknowledgments": 0,
+  "bytes_received": 102,
+  "elapsed_ms": 58375.0
+}
