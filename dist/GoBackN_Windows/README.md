@@ -1,76 +1,107 @@
 # Go-Back-N Reliable File Transfer
 
-This project implements reliable UDP file transfer using a Go-Back-N sliding window.
+This project transfers files reliably over UDP using the Go-Back-N protocol.
+Use the packaged `.exe` files for all transfers; Python is not needed on the
+Windows computer that runs them.
 
-## Requirements
+## Run the Windows executables
 
-- Python 3.10 or later
-- No third-party Python packages
+1. Extract `GoBackN_Windows.zip`.
+2. Keep `config.ini` in the same folder as `GoBackN.exe`.
+3. Open two PowerShell windows in that folder.
 
-## Windows executable
+For a simple first test, edit `config.ini` and set `ErrorRate=0` and
+`LostRate=0`.
 
-From the project root, install the build tool and run the packaging script:
+In the first PowerShell window, start the receiver:
 
 ```powershell
-python -m pip install -r requirements-build.txt
-.\package_windows.ps1
+.\GoBackN.exe receive --output received.bin --listen-port 48888
 ```
 
-The script creates `dist\GoBackN_Windows.zip` with portable
-`GoBackN.exe` and `GBNLogAnalyzer.exe` executables, the editable `config.ini`,
-and this README. It also creates `dist\GoBackN_Source.zip` with the source code
-and project PDFs. Extract the Windows ZIP and run an executable from PowerShell
-or Command Prompt. No Python installation is needed on the target Windows PC.
+In the second window, send a file:
 
-The executables are portable command-line programs, not a setup wizard. Keep
-`config.ini` beside `GoBackN.exe`, or pass another file with `--config`.
+```powershell
+.\GoBackN.exe send --file C:\path\to\your-file.bin --remote-host 127.0.0.1 --remote-port 48888
+```
 
-## Configuration
+Replace the example file path with the file you want to send. The received
+file is saved as `received.bin` in the receiver's current folder. Logs are
+created in a `logs` folder.
 
-Edit `src/config.ini`:
+To confirm the transfer, compare the SHA-256 hashes:
+
+```powershell
+Get-FileHash C:\path\to\your-file.bin -Algorithm SHA256
+Get-FileHash .\received.bin -Algorithm SHA256
+```
+
+The hashes should match. To create a 4 MiB test file in PowerShell:
+
+```powershell
+$testData = New-Object byte[] (4 * 1024 * 1024)
+[System.IO.File]::WriteAllBytes("$PWD\sample-4mb.bin", $testData)
+```
+
+Then send `sample-4mb.bin` using the sender command above.
+
+## Full-duplex transfer
+
+Run one command on each host. Change the remote host address to the other
+computer's IP address when the computers are on separate machines.
+
+Host A:
+
+```powershell
+.\GoBackN.exe both --listen-port 48888 --remote-port 48889 --remote-host 192.168.1.20 --file a.bin --output from_b.bin
+```
+
+Host B:
+
+```powershell
+.\GoBackN.exe both --listen-port 48889 --remote-port 48888 --remote-host 192.168.1.10 --file b.bin --output from_a.bin
+```
+
+Replace the example IP addresses and file names as needed. Ensure the UDP
+ports are allowed through the Windows firewall.
+
+## Analyze transfer logs
+
+Run this from the extracted application folder:
+
+```powershell
+.\GBNLogAnalyzer.exe .\logs --csv .\performance.csv
+```
+
+## Configuration options
+
+Edit `config.ini` beside `GoBackN.exe`:
 
 - `UDPPort`: default receiver UDP port
-- `DataSize`: maximum payload size in bytes (4 KB or less)
-- `ErrorRate`: percentage of packets randomly corrupted
-- `LostRate`: percentage of packets randomly lost
+- `DataSize`: payload size in bytes (maximum 4096)
+- `ErrorRate`: percentage of data packets randomly corrupted
+- `LostRate`: percentage of data packets randomly lost
 - `SWSize`: sender window size
 - `InitSeqNo`: initial sequence number
 - `SeqBits`: sequence-number size
 - `Timeout`: timeout in milliseconds
 - `RandomSeed`: reproducible simulation seed
 
-## Run one-way transfer
+The default error and loss rates simulate an unreliable network. Set both to
+zero for an initial transfer check; increase them to exercise retransmission.
 
-Start receiver:
+## Build the executables from source
 
-```powershell
-cd src
-python gbn_app.py receive --config config.ini --output received.bin --listen-port 48888
-```
+This step is only needed to rebuild the application. It requires Python and
+PyInstaller on the development computer; neither is needed to run the
+prebuilt Windows executables.
 
-Start sender in another terminal:
-
-```powershell
-cd src
-python gbn_app.py send --config config.ini --file test.bin --remote-host 127.0.0.1 --remote-port 48888
-```
-
-## Run full-duplex transfer
-
-Host A:
+From the project root:
 
 ```powershell
-python gbn_app.py both --config config.ini --listen-port 48888 --remote-port 48889 --file a.bin --output from_b.bin
+python -m pip install -r requirements-build.txt
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\package_windows.ps1
 ```
 
-Host B:
-
-```powershell
-python gbn_app.py both --config config.ini --listen-port 48889 --remote-port 48888 --file b.bin --output from_a.bin
-```
-
-## Analyze logs
-
-```powershell
-python analyze_logs.py logs --csv performance.csv
-```
+The script creates `dist\GoBackN_Windows.zip` and `dist\GoBackN_Source.zip`.
+The executables are portable command-line programs, not a setup wizard.
