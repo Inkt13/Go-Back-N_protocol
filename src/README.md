@@ -82,3 +82,17 @@ The analyzer produces a transfer-level CSV data sheet and a PNG dashboard with:
 - delivery success and transfer throughput
 
 Use `--figures analysis.png` to choose a different figure path.
+
+## Test reports
+
+Run unit and integrated test suites and create screenshot-ready text reports:
+
+```powershell
+cd src
+python run_test_reports.py
+```
+
+The reports are written to `src/test_results/`:
+- `unit_test_results.txt`
+- `integrated_test_results.txt`
+- `test_results.txt`

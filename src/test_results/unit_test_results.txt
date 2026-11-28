@@ -1,0 +1,21 @@
+UNIT TEST REPORT
+================
+Run date/time: 2026-11-28 17:22:12
+Python: 3.11.9
+
+TEST CASE RESULTS
+------------------------------------------------------------------------
+1. [PASS] PDUTests.test_ack_round_trip - 0.6 ms
+2. [PASS] PDUTests.test_crc_detects_error - 0.0 ms
+3. [PASS] PDUTests.test_crc_round_trip - 0.0 ms
+4. [PASS] PDUTests.test_end_pdu_round_trip - 0.0 ms
+5. [PASS] PDUTests.test_short_frame_is_rejected - 0.0 ms
+
+SUMMARY
+------------------------------------------------------------------------
+Total:  5
+Passed: 5
+Failed: 0
+Errors: 0
+Skipped: 0
+Overall: PASS
