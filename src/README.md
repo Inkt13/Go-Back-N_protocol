@@ -1,6 +1,8 @@
 # Go-Back-N Reliable File Transfer
 
 This project implements reliable UDP file transfer using a Go-Back-N sliding window.
+See the [protocol design](../docs/gbn-design.md) for frame format, state diagrams,
+ACK/retransmission rules, configuration, and error handling.
 
 ## Requirements
 

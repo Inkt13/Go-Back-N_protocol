@@ -1,12 +1,10 @@
 import binascii
-import os
 import random
 import socket
 import struct
 import threading
 import time
-from collections import deque
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
@@ -115,90 +113,79 @@ class GBNSender:
         if transmitted is not None:
             self.socket.sendto(transmitted, self.remote)
         self.stats["communications"] += 1
-        acked = max(self.base - 1, self.config.init_seq_no - 1)
+        acked = (self.base - 1) % self.config.seq_mod
         self.logger.log_sender(pdu.seq, status, acked)
 
     def send_file(self, file_path: str | Path) -> dict:
         file_path = Path(file_path)
-        data = file_path.read_bytes()
-        packets = []
-        seq = self.config.init_seq_no
-        for offset in range(0, len(data), self.config.data_size):
-            packets.append(PDU(DATA, seq, data[offset:offset + self.config.data_size]))
-            seq = (seq + 1) % self.config.seq_mod
-        packets.append(PDU(END, seq))
-
-        if not packets:
-            packets.append(PDU(END, seq))
-
-        self.stats["pdu_total"] = len(packets)
+        self.stats["pdu_total"] = 0
         self.base = self.config.init_seq_no
         self.next_seq = self.config.init_seq_no
         buffer = {}
         timer_deadline: Optional[float] = None
-        packet_index = {}
-        for packet in packets:
-            packet_index[packet.seq] = packet
-
-        sent_status = {}
+        end_queued = False
         self.start_time = time.monotonic()
 
-        while True:
-            while (
-                ((self.next_seq - self.base) % self.config.seq_mod) < self.config.window_size
-                and (self.next_seq - self.config.init_seq_no) % self.config.seq_mod < len(packets)
-            ):
-                index = (self.next_seq - self.config.init_seq_no) % self.config.seq_mod
-                pdu = packets[index]
-                buffer[self.next_seq] = pdu
-                status = "New" if pdu.seq not in sent_status else "RT"
-                sent_status[pdu.seq] = True
-                self._send_frame(pdu, status)
-                self.next_seq = (self.next_seq + 1) % self.config.seq_mod
-                if timer_deadline is None:
-                    timer_deadline = time.monotonic() + self.config.timeout_ms / 1000
-
-            try:
-                frame, _ = self.socket.recvfrom(65535)
-                ack = PDU.decode(frame)
-                if ack.kind != ACK:
-                    continue
-                acked_seq = ack.seq
-                if acked_seq >= self.base:
-                    old_base = self.base
-                    self.base = (acked_seq + 1) % self.config.seq_mod
-                    self.stats["acknowledged"] += max(0, (acked_seq - old_base + 1) % self.config.seq_mod)
-                    for seq_no in list(buffer):
-                        if ((seq_no - old_base) % self.config.seq_mod) <= (
-                            (acked_seq - old_base) % self.config.seq_mod
-                        ):
-                            buffer.pop(seq_no, None)
-                    timer_deadline = (
-                        time.monotonic() + self.config.timeout_ms / 1000
-                        if self.base != self.next_seq
-                        else None
-                    )
-            except socket.timeout:
-                pass
-            except (ValueError, struct.error):
-                continue
-
-            if ((self.next_seq - self.base) % self.config.seq_mod) == 0:
-                break
-
-            if timer_deadline is not None and time.monotonic() >= timer_deadline:
-                self.stats["timeouts"] += 1
-                seq_no = self.base
+        with file_path.open("rb") as source:
+            while True:
                 while (
-                    ((seq_no - self.base) % self.config.seq_mod)
-                    < ((self.next_seq - self.base) % self.config.seq_mod)
+                    not end_queued
+                    and ((self.next_seq - self.base) % self.config.seq_mod)
+                    < self.config.window_size
                 ):
-                    pdu = buffer.get(seq_no)
-                    if pdu is not None:
-                        self.stats["retransmissions"] += 1
-                        self._send_frame(pdu, "TO")
-                    seq_no = (seq_no + 1) % self.config.seq_mod
-                timer_deadline = time.monotonic() + self.config.timeout_ms / 1000
+                    payload = source.read(self.config.data_size)
+                    if payload:
+                        pdu = PDU(DATA, self.next_seq, payload)
+                    else:
+                        pdu = PDU(END, self.next_seq)
+                        end_queued = True
+                    buffer[self.next_seq] = pdu
+                    self._send_frame(pdu, "New")
+                    self.stats["pdu_total"] += 1
+                    self.next_seq = (self.next_seq + 1) % self.config.seq_mod
+                    if timer_deadline is None:
+                        timer_deadline = time.monotonic() + self.config.timeout_ms / 1000
+
+                try:
+                    frame, _ = self.socket.recvfrom(65535)
+                    ack = PDU.decode(frame)
+                    if ack.kind != ACK:
+                        continue
+                    acked_seq = ack.seq
+                    outstanding = (self.next_seq - self.base) % self.config.seq_mod
+                    ack_distance = (acked_seq - self.base) % self.config.seq_mod
+                    if ack_distance < outstanding:
+                        old_base = self.base
+                        self.base = (acked_seq + 1) % self.config.seq_mod
+                        self.stats["acknowledged"] += ack_distance + 1
+                        for distance in range(ack_distance + 1):
+                            buffer.pop((old_base + distance) % self.config.seq_mod, None)
+                        timer_deadline = (
+                            time.monotonic() + self.config.timeout_ms / 1000
+                            if self.base != self.next_seq
+                            else None
+                        )
+                except socket.timeout:
+                    pass
+                except (ValueError, struct.error):
+                    continue
+
+                if end_queued and self.base == self.next_seq:
+                    break
+
+                if timer_deadline is not None and time.monotonic() >= timer_deadline:
+                    self.stats["timeouts"] += 1
+                    seq_no = self.base
+                    while (
+                        ((seq_no - self.base) % self.config.seq_mod)
+                        < ((self.next_seq - self.base) % self.config.seq_mod)
+                    ):
+                        pdu = buffer.get(seq_no)
+                        if pdu is not None:
+                            self.stats["retransmissions"] += 1
+                            self._send_frame(pdu, "TO")
+                        seq_no = (seq_no + 1) % self.config.seq_mod
+                    timer_deadline = time.monotonic() + self.config.timeout_ms / 1000
 
         self.end_time = time.monotonic()
         return {**self.stats, "elapsed_ms": round((self.end_time - self.start_time) * 1000, 2)}
@@ -225,11 +212,10 @@ class GBNReceiver:
 
     def _send_ack(self, seq: int, address) -> None:
         ack = PDU(ACK, seq).encode()
-        roll = self.random.randint(1, 100)
-        if roll <= self.config.lost_rate:
+        if self.random.randint(1, 100) <= self.config.lost_rate:
             self.stats["lost_acknowledgments"] += 1
             return
-        if roll <= self.config.lost_rate + self.config.error_rate:
+        if self.random.randint(1, 100) <= self.config.error_rate:
             corrupt = bytearray(ack)
             corrupt[-1] ^= 1
             ack = bytes(corrupt)
@@ -243,12 +229,18 @@ class GBNReceiver:
         last_ack = (expected - 1) % self.config.seq_mod
         start = time.monotonic()
         bytes_received = 0
+        end_linger_deadline: Optional[float] = None
         self._running = True
 
         with output_path.open("wb") as output:
             while self._running:
                 if time.monotonic() - start > timeout_seconds:
                     raise TimeoutError("receiver timed out waiting for the file")
+                if (
+                    end_linger_deadline is not None
+                    and time.monotonic() >= end_linger_deadline
+                ):
+                    break
                 try:
                     frame, address = self.socket.recvfrom(65535)
                 except socket.timeout:
@@ -265,6 +257,11 @@ class GBNReceiver:
                 if pdu.kind not in (DATA, END):
                     continue
 
+                if end_linger_deadline is not None:
+                    if pdu.kind == END and pdu.seq == last_ack:
+                        self._send_ack(last_ack, address)
+                    continue
+
                 if pdu.seq != expected:
                     self.stats["sequence_errors"] += 1
                     self.logger.log_receiver(expected, pdu.seq, "NoErr")
@@ -277,8 +274,12 @@ class GBNReceiver:
                 self._send_ack(last_ack, address)
 
                 if pdu.kind == END:
-                    self._running = False
-                    break
+                    end_linger_deadline = (
+                        time.monotonic()
+                        + self.config.timeout_ms / 1000
+                        + self.socket.gettimeout()
+                    )
+                    continue
 
                 output.write(pdu.payload)
                 bytes_received += len(pdu.payload)
