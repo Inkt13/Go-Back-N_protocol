@@ -1,17 +1,20 @@
 INTEGRATED TEST REPORT
 ======================
-Run date/time: 2026-11-28 17:22:12
+Run date/time: 2026-11-29 14:55:00
 Python: 3.11.9
 
 TEST CASE RESULTS
 ------------------------------------------------------------------------
-1. [PASS] TransferTests.test_transfer_matches_source_with_loss_and_errors - 32.4 ms
-2. [PASS] TransferTests.test_transfer_matches_source_without_loss - 26.4 ms
+1. [PASS] TransferTests.test_retransmits_end_when_first_final_ack_is_lost - 261.0 ms
+2. [PASS] TransferTests.test_transfer_handles_empty_file - 231.6 ms
+3. [PASS] TransferTests.test_transfer_matches_source_with_loss_and_errors - 239.6 ms
+4. [PASS] TransferTests.test_transfer_matches_source_without_loss - 250.2 ms
+5. [PASS] TransferTests.test_transfer_wraps_sequence_space - 251.2 ms
 
 SUMMARY
 ------------------------------------------------------------------------
-Total:  2
-Passed: 2
+Total:  5
+Passed: 5
 Failed: 0
 Errors: 0
 Skipped: 0

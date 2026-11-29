@@ -1,8 +1,8 @@
 {
-  "pdu_total": 2,
-  "communications": 3,
+  "pdu_total": 6,
+  "communications": 10,
   "timeouts": 1,
-  "retransmissions": 1,
-  "acknowledged": 2,
-  "elapsed_ms": 546.0
+  "retransmissions": 4,
+  "acknowledged": 6,
+  "elapsed_ms": 516.0
 }
