@@ -39,44 +39,12 @@ Copy-Item (Join-Path $buildRoot "pyinstaller-dist\GBNLogAnalyzer.exe") $appDir -
 Copy-Item (Join-Path $srcDir "config.ini") $appDir -Force
 Copy-Item (Join-Path $srcDir "README.md") $appDir -Force
 
-$appZip = Join-Path $distRoot "GoBackN_Windows.zip"
-if (Test-Path $appZip) {
-    Remove-Item $appZip -Force
-}
-Compress-Archive -Path (Join-Path $appDir "*") -DestinationPath $appZip
-
-$sourceZip = Join-Path $distRoot "GoBackN_Source.zip"
-if (Test-Path $sourceZip) {
-    Remove-Item $sourceZip -Force
-}
-$sourceStage = Join-Path $buildRoot "source-package"
-if (Test-Path $sourceStage) {
-    Remove-Item $sourceStage -Recurse -Force
-}
-$stagedSrc = Join-Path $sourceStage "src"
-$stagedDocs = Join-Path $sourceStage "docs"
-New-Item -ItemType Directory -Force -Path $stagedSrc, $stagedDocs | Out-Null
-Copy-Item (Join-Path $srcDir "*") $stagedSrc -Recurse -Force
-Copy-Item (Join-Path $projectRoot "docs\*.pdf") $stagedDocs -Force
-Copy-Item (Join-Path $projectRoot "package_windows.ps1") $sourceStage -Force
-Copy-Item (Join-Path $projectRoot "requirements-build.txt") $sourceStage -Force
-if (Test-Path (Join-Path $stagedSrc "__pycache__")) {
-    Remove-Item (Join-Path $stagedSrc "__pycache__") -Recurse -Force
-}
-Compress-Archive -Path (Join-Path $sourceStage "*") -DestinationPath $sourceZip
-
 $deliverables = @(
     Get-Item (Join-Path $appDir "GoBackN.exe")
     Get-Item (Join-Path $appDir "GBNLogAnalyzer.exe")
-    Get-Item $appZip
-    Get-Item $sourceZip
+    Get-Item (Join-Path $appDir "config.ini")
+    Get-Item (Join-Path $appDir "README.md")
 )
-foreach ($file in $deliverables) {
-    if ($file.Length -ge 250MB) {
-        throw "$($file.FullName) exceeds the 250 MB upload limit"
-    }
-}
 
-Write-Host "Windows app package: $appZip"
-Write-Host "Complete source package: $sourceZip"
+Write-Host "Windows app folder: $appDir"
 $deliverables | Select-Object FullName, Length

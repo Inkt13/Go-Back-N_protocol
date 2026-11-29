@@ -24,11 +24,10 @@ python -m pip install -r requirements-build.txt
 .\package_windows.ps1
 ```
 
-The script creates `dist\GoBackN_Windows.zip` with portable
-`GoBackN.exe` and `GBNLogAnalyzer.exe` executables, the editable `config.ini`,
-and this README. It also creates `dist\GoBackN_Source.zip` with the source code
-and project PDFs. Extract the Windows ZIP and run an executable from PowerShell
-or Command Prompt. No Python installation is needed on the target Windows PC.
+The script creates `dist\GoBackN_Windows` with portable `GoBackN.exe` and
+`GBNLogAnalyzer.exe` executables, the editable `config.ini`, and this README.
+Run an executable from that folder in PowerShell or Command Prompt. No Python
+installation is needed on the target Windows PC.
 
 The executables are portable command-line programs, not a setup wizard. In the
 examples below, run commands from the extracted `GoBackN_Windows` folder, where
