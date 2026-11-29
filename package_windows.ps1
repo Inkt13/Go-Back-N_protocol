@@ -18,7 +18,7 @@ $commonArgs = @(
     "--noconfirm",
     "--onefile",
     "--console",
-    "--distpath", (Join-Path $buildRoot "pyinstaller-dist"),
+    "--distpath", $appDir,
     "--workpath", (Join-Path $buildRoot "pyinstaller-work"),
     "--specpath", (Join-Path $buildRoot "spec"),
     "--paths", $srcDir
@@ -34,8 +34,6 @@ if ($LASTEXITCODE -ne 0) {
     throw "Failed to build GBNLogAnalyzer.exe"
 }
 
-Copy-Item (Join-Path $buildRoot "pyinstaller-dist\GoBackN.exe") $appDir -Force
-Copy-Item (Join-Path $buildRoot "pyinstaller-dist\GBNLogAnalyzer.exe") $appDir -Force
 Copy-Item (Join-Path $srcDir "config.ini") $appDir -Force
 Copy-Item (Join-Path $srcDir "README.md") $appDir -Force
 
